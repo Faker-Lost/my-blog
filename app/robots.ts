@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { SITE_URL } from '@/lib/site';
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -7,6 +8,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: '/api/', // 通常 API 不包括在搜索结果中
     },
-    sitemap: 'https://www.emoji-blog.cn/sitemap.xml',
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

@@ -1,15 +1,15 @@
 ---
-description: Ultracite Rules - AI-Ready Formatter and Linter
+description: Project Code Guidelines - Next.js and ESLint
 globs: "**/*.{ts,tsx,js,jsx}"
 alwaysApply: true
 ---
 
 # Project Context
-Ultracite enforces strict type safety, accessibility standards, and consistent code quality for JavaScript/TypeScript projects using Biome's lightning-fast formatter and linter.
+This project uses ESLint with eslint-config-next for JavaScript/TypeScript checks. The guidelines below describe coding conventions; Biome and Ultracite are not installed.
 
 ## Key Principles
-- Zero configuration required
-- Subsecond performance
+- Use the existing eslint.config.mjs configuration
+- Run npm run lint to check code
 - Maximum type safety
 - AI-friendly code generation
 
@@ -309,9 +309,9 @@ Ultracite enforces strict type safety, accessibility standards, and consistent c
 - Don't use disabled tests.
 
 ## Common Tasks
-- `npx ultracite init` - Initialize Ultracite in your project
-- `npx ultracite fix` - Format and fix code automatically
-- `npx ultracite check` - Check for issues without fixing
+- `npm run lint` - Check code with the project's ESLint configuration
+- `npm run lint -- --fix` - Apply supported ESLint fixes
+- `npm run build` - Build the Next.js application and check TypeScript
 
 ## Example: Error Handling
 ```typescript

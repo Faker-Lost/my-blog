@@ -2,37 +2,56 @@
 
 import AIChat from '@/components/ai/AIChat';
 import AISidebar from '@/components/ai/AISidebar';
-import { useState, useEffect } from 'react';
-import { generateId } from 'ai';
+import { useState, useEffect, startTransition } from 'react';
+import { generateId, type UIMessage } from 'ai';
 
 interface ChatHistoryItem {
   id: string;
   title: string;
   date: number;
-  messages?: any[];
+  messages?: UIMessage[];
 }
 
 const STORAGE_KEY = 'faker_ai_chat_history';
 
 export default function AIStudioPage() {
   const [currentChatId, setCurrentChatId] = useState<string>('');
-  const [history, setHistory] = useState<ChatHistoryItem[]>([]);
-  const [initialMessages, setInitialMessages] = useState<any[]>([]);
+  const [history, setHistory] = useState<ChatHistoryItem[] | null>(null);
+  const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
 
   // Load history on mount
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        setHistory(parsed.sort((a: any, b: any) => b.date - a.date));
-      } catch (e) {
-        console.error('Failed to parse chat history', e);
+    let savedHistory: ChatHistoryItem[] = [];
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed: ChatHistoryItem[] = JSON.parse(stored);
+        savedHistory = parsed.sort((a, b) => b.date - a.date);
       }
+    } catch (error) {
+      console.error('Failed to load chat history', error);
     }
-    // Start a new chat if no history or just default
-    handleNewChat();
+
+    startTransition(() => {
+      setHistory(savedHistory);
+      setCurrentChatId(generateId());
+    });
   }, []);
+
+  useEffect(() => {
+    // Wait for browser storage to load before persisting the initial state.
+    if (history === null) return;
+
+    try {
+      if (history.length > 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch (error) {
+      console.error('Failed to save chat history', error);
+    }
+  }, [history]);
 
   const handleNewChat = () => {
     const newId = generateId();
@@ -41,7 +60,7 @@ export default function AIStudioPage() {
   };
 
   const handleSelectChat = (id: string) => {
-    const chat = history.find(h => h.id === id);
+    const chat = history?.find(h => h.id === id);
     if (chat) {
       setCurrentChatId(id);
       setInitialMessages(chat.messages || []);
@@ -50,43 +69,34 @@ export default function AIStudioPage() {
 
   const handleClearHistory = () => {
     if (confirm('Are you sure you want to clear all chat history?')) {
-      localStorage.removeItem(STORAGE_KEY);
       setHistory([]);
       handleNewChat();
     }
   };
 
-  const handleChatFinish = (messages: any[]) => {
+  const handleChatFinish = (chatId: string, messages: UIMessage[]) => {
     if (messages.length === 0) return;
 
     // Generate a title from the first message if it's the first turn
     const firstMessage = messages.find(m => m.role === 'user');
-    let title = 'New Conversation';
-    if (firstMessage) {
-      title = firstMessage.content.slice(0, 30) + (firstMessage.content.length > 30 ? '...' : '');
-    }
+    const text = firstMessage?.parts
+      .filter(part => part.type === 'text')
+      .map(part => part.text)
+      .join('') || '';
+    const title = text ? text.slice(0, 30) + (text.length > 30 ? '...' : '') : 'New Conversation';
 
-    const updatedHistory = [...history];
-    const existingIndex = updatedHistory.findIndex(h => h.id === currentChatId);
+    setHistory(previous => {
+      const existing = previous?.find(item => item.id === chatId);
+      const newItem: ChatHistoryItem = {
+        id: chatId,
+        title: existing?.title || title,
+        date: Date.now(),
+        messages,
+      };
 
-    const newItem: ChatHistoryItem = {
-      id: currentChatId,
-      title: existingIndex >= 0 ? updatedHistory[existingIndex].title : title,
-      date: Date.now(),
-      messages: messages
-    };
-
-    if (existingIndex >= 0) {
-      updatedHistory[existingIndex] = newItem;
-    } else {
-      updatedHistory.unshift(newItem);
-    }
-
-    // Sort by date desc
-    updatedHistory.sort((a, b) => b.date - a.date);
-
-    setHistory(updatedHistory);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedHistory));
+      return [newItem, ...(previous || []).filter(item => item.id !== chatId)]
+        .sort((a, b) => b.date - a.date);
+    });
   };
 
   return (
@@ -94,7 +104,7 @@ export default function AIStudioPage() {
       {/* Sidebar */}
       <AISidebar
         onNewChat={handleNewChat}
-        history={history}
+        history={history || []}
         currentChatId={currentChatId}
         onSelectChat={handleSelectChat}
         onClearHistory={handleClearHistory}
@@ -103,12 +113,14 @@ export default function AIStudioPage() {
       {/* Main Chat Area */}
       <section className="flex-1 h-full relative overflow-hidden bg-zinc-100 dark:bg-gradient-to-br dark:from-zinc-950 dark:to-zinc-900">
         {/* Pass key to force re-mount on chat switch to reset useChat state */}
-        <AIChat
-          key={currentChatId}
-          chatId={currentChatId}
-          initialMessages={initialMessages}
-          onFinish={handleChatFinish}
-        />
+        {currentChatId && (
+          <AIChat
+            key={currentChatId}
+            chatId={currentChatId}
+            initialMessages={initialMessages}
+            onFinish={handleChatFinish}
+          />
+        )}
       </section>
     </div>
   );

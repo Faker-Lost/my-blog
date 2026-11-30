@@ -1,6 +1,6 @@
 import { getAllPosts } from '@/lib/posts';
+import { SITE_URL } from '@/lib/site';
 
-const SITE_URL = process.env.SITE_URL || 'https://yourblog.com';
 const SITE_TITLE = 'Faker :: Lost';
 const SITE_DESCRIPTION = 'Code is Reality. Reality is Fake. 技术探索与迷失记录。';
 

@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react';
-// import { type UIMessage } from 'ai'; 
-import { useRef, useEffect, useState } from 'react';
+import type { UIMessage } from 'ai';
+import { useRef, useEffect, useState, type ComponentProps } from 'react';
 import { Send, Bot, User, Terminal, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
@@ -9,14 +9,18 @@ import remarkGfm from 'remark-gfm';
 
 interface AIChatProps {
   chatId: string;
-  initialMessages?: any[];
-  onFinish?: (messages: any[]) => void;
+  initialMessages?: UIMessage[];
+  onFinish?: (chatId: string, messages: UIMessage[]) => void;
 }
 
 export default function AIChat({ chatId, initialMessages, onFinish }: AIChatProps) {
   const [inputValue, setInputValue] = useState('');
 
-  const { messages, sendMessage, status, setMessages } = useChat();
+  const { messages, sendMessage, status } = useChat({
+    id: chatId,
+    messages: initialMessages,
+    onFinish: ({ messages }) => onFinish?.(chatId, messages),
+  });
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -79,7 +83,7 @@ export default function AIChat({ chatId, initialMessages, onFinish }: AIChatProp
         )}
 
         <AnimatePresence mode="popLayout">
-          {messages.map((m: any) => (
+          {messages.map((m) => (
             <motion.div
               key={m.id}
               initial={{ opacity: 0, y: 10 }}
@@ -107,15 +111,15 @@ export default function AIChat({ chatId, initialMessages, onFinish }: AIChatProp
                   : "bg-white dark:bg-zinc-800/40 text-zinc-800 dark:text-zinc-100 rounded-tl-none border border-zinc-100 dark:border-zinc-700/50 shadow-inner-sm"
               )}>
                 {/* Reasoning Part */}
-                {m.parts?.some((p: any) => p.type === 'reasoning') && (
+                {m.parts.some((p) => p.type === 'reasoning') && (
                   <div className="mb-6 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/40 border border-zinc-100 dark:border-zinc-700/30 text-sm text-zinc-500 dark:text-zinc-400 font-mono leading-relaxed italic dark:shadow-inner">
                     <div className="flex items-center gap-2 mb-3 text-cyan-600/70 dark:text-cyan-500/70 uppercase tracking-widest font-black text-[10px]">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>Thinking Process</span>
                     </div>
                     {m.parts
-                      .filter((p: any) => p.type === 'reasoning')
-                      .map((p: any) => p.text)
+                      .filter((p) => p.type === 'reasoning')
+                      .map((p) => p.text)
                       .join('')}
                   </div>
                 )}
@@ -123,22 +127,12 @@ export default function AIChat({ chatId, initialMessages, onFinish }: AIChatProp
                 <div className="prose prose-zinc dark:prose-invert max-w-none break-words font-medium">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
-                    components={{
-                      code({ node, inline, className, children, ...props }: any) {
-                        return !inline ? (
-                          <CodeBlock className={className} {...props}>{children}</CodeBlock>
-                        ) : (
-                          <code className="bg-zinc-100 dark:bg-zinc-950/50 px-2 py-0.5 rounded text-cyan-700 dark:text-cyan-300 text-[13px] font-mono border border-zinc-200/50 dark:border-zinc-700/50 font-bold" {...props}>{children}</code>
-                        )
-                      }
-                    }}
+                    components={{ pre: CodeBlock }}
                   >
                     {m.parts
-                      ? m.parts
-                        .filter((p: any) => p.type === 'text')
-                        .map((p: any) => p.text)
-                        .join('')
-                      : m.content}
+                      .filter((p) => p.type === 'text')
+                      .map((p) => p.text)
+                      .join('')}
                   </ReactMarkdown>
                 </div>
               </div>
@@ -190,16 +184,15 @@ export default function AIChat({ chatId, initialMessages, onFinish }: AIChatProp
 }
 
 // Simple Helper for Code Blocks
-function CodeBlock({ className, children, ...props }: any) {
+function CodeBlock({ className, children }: ComponentProps<'pre'>) {
   return (
     <pre
       className={clsx(
         "relative group rounded-xl my-6 bg-[var(--code-bg)] text-[var(--code-fg)] border border-[var(--code-border)] shadow-sm overflow-x-auto p-5 transition-colors",
         className
       )}
-      {...props}
     >
-      <code className="font-mono text-[13px] leading-relaxed">{children}</code>
+      {children}
     </pre>
   );
 }

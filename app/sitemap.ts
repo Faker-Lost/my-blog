@@ -1,7 +1,6 @@
 import { getAllPosts, getAllSeries } from '@/lib/posts';
+import { SITE_URL } from '@/lib/site';
 import { MetadataRoute } from 'next';
-
-const SITE_URL = 'https://www.emoji-blog.cn';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllPosts();
